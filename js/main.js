@@ -5,20 +5,14 @@ import { initializeGhosts } from "./ghosts.js";
 import { setupGameplayListeners } from "./gameplay.js";
 import { showStoryModal } from "./story.js";
 
-document.addEventListener("DOMContentLoaded", async () => {
-  // Show intro story before starting the game
-  await showStoryModal("intro");
-
+document.addEventListener("DOMContentLoaded", () => {
   // Initialize global state
   const state = initializeState();
-
   // Create the game board
   createBoard(state);
-
   // Initialize characters
   initializePacman(state);
   initializeGhosts(state);
-
   // Setup game listeners and mechanics
   setupGameplayListeners(state);
 });
