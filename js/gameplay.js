@@ -9,17 +9,15 @@ export function setupGameplayListeners(state) {
   const continueButton = document.getElementById("continue");
   const restartButton = document.getElementById("restart");
 
-  // Show the intro story when the game starts
-  showStoryModal("intro").then(() => {
-    // Start the timer when game initializes
-    startTimer(state);
-  });
+  // Start the timer when game initializes
+  startTimer(state);
 
   // Listen for pause and continue buttons
   continueButton.addEventListener("click", () => {
     console.log("Continue button clicked");
     resumeGame(state);
   });
+
   restartButton.addEventListener("click", () => restartGame(state));
 
   // Listen for keyboard inputs
@@ -39,6 +37,7 @@ export function setupGameplayListeners(state) {
 // Initialize Pac-Man's movement
 function initializePacmanMovement(state) {
   if (state.movementInterval) return;
+
   state.movementInterval = setInterval(() => {
     if (!state.isPaused && state.currentDirection) {
       movePacman(state);
@@ -49,22 +48,29 @@ function initializePacmanMovement(state) {
 // Pause the game
 export function pauseGame(state) {
   if (state.isPaused) return;
+
   state.isPaused = true;
+
   clearInterval(state.timerInterval);
   clearInterval(state.flashInterval);
   state.ghosts.forEach((ghost) => clearInterval(ghost.timerId));
   clearInterval(state.movementInterval); // Stop Pac-Man's movement
+
   document.getElementById("pause-menu").classList.remove("hidden");
 }
 
 // Resume the game
 export function resumeGame(state) {
   if (!state.isPaused) return;
+
   state.isPaused = false;
+
   startFlashing(state); // Resume ghost flashing
   startTimer(state); // Resume the timer
   state.ghosts.forEach((ghost) => moveGhost(state, ghost)); // Restart ghost movements
+
   restartPacmanMovement(state); // Resume Pac-Man's movement
+
   document.getElementById("pause-menu").classList.add("hidden");
 }
 
@@ -73,6 +79,7 @@ export function startTimer(state) {
   // Clear any existing timer first
   clearInterval(state.timerInterval);
   state.timerInterval = null;
+
   state.timerInterval = setInterval(() => {
     if (!state.isPaused) {
       state.timeElapsed++;
@@ -95,26 +102,34 @@ export function checkForGameOver(state) {
       if (ghost.state !== "scared") {
         state.lives--;
         updateScoreboard(state);
+
         if (state.lives <= 0) {
           state.ghosts.forEach((ghost) => clearInterval(ghost.timerId));
           clearInterval(state.timerInterval);
           clearInterval(state.movementInterval);
-          // Show defeat story modal
+
+          // Show defeat story before name input
           showStoryModal("defeat").then(() => {
             showNameInputModal(state);
           });
         } else {
-          // Show life lost story modal
+          // Reset ghost states when losing a life
+          state.ghosts.forEach((ghost) => {
+            ghost.state = "normal";
+            clearInterval(ghost.timerId);
+            clearInterval(state.flashInterval);
+            state.squares[ghost.currentIndex].classList.remove(
+              ghost.className,
+              "ghost",
+              "scared-ghost",
+              "flashing"
+            );
+          });
+
+          // Show life lost message before restarting level
+          pauseGame(state);
           showStoryModal("lifeLost", state.lives).then(() => {
-            // Reset ghost states when losing a life
-            state.ghosts.forEach((ghost) => {
-              ghost.state = "normal";
-              clearInterval(state.flashInterval);
-              state.squares[ghost.currentIndex].classList.remove(
-                "scared-ghost",
-                "flashing"
-              );
-            });
+            resumeGame(state);
             restartLevel(state);
           });
         }
@@ -130,11 +145,13 @@ export function checkForWin(state) {
   const remainingPacDots = state.squares.filter((square) =>
     square.classList.contains("pac-dot")
   );
+
   if (remainingPacDots.length === 0) {
     state.ghosts.forEach((ghost) => clearInterval(ghost.timerId));
     clearInterval(state.timerInterval);
     clearInterval(state.movementInterval);
-    // Show victory story modal
+
+    // Show victory story before name input
     showStoryModal("victory").then(() => {
       showNameInputModal(state);
     });
@@ -145,12 +162,39 @@ export function checkForWin(state) {
 export function eatGhost(state, ghost) {
   state.score += 200;
   updateScoreboard(state);
+
   state.squares[ghost.currentIndex].classList.remove(
     ghost.className,
     "ghost",
     "scared-ghost"
   );
+
   ghost.currentIndex = ghost.startIndex;
   state.squares[ghost.currentIndex].classList.add(ghost.className, "ghost");
   ghost.state = "normal";
+}
+
+// Add midway story check
+function checkForMidwayStory(state) {
+  // Show midway story when player reaches 50% of total pac-dots
+  const totalPacDots = state.layout.filter((cell) => cell === 0).length;
+  const currentPacDots = state.score;
+
+  if (currentPacDots === Math.floor(totalPacDots / 2)) {
+    console.log("Reached midway point");
+    pauseGame(state);
+    showStoryModal("midway").then(() => {
+      resumeGame(state);
+    });
+  }
+}
+
+// Update pacDotEaten function to check for midway story
+function pacDotEaten(state) {
+  if (squares[pacmanCurrentIndex].classList.contains("pac-dot")) {
+    state.score++;
+    state.scoreDisplay.textContent = state.score;
+    squares[pacmanCurrentIndex].classList.remove("pac-dot");
+    checkForMidwayStory(state);
+  }
 }
